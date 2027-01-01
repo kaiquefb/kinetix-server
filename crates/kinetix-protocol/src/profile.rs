@@ -244,8 +244,8 @@ pub struct AchievementView<'a> {
     pub secret: Option<(&'a str, &'a str, u8)>,
 }
 
-/// `secrets` is how many secret ones exist.
-/// ASSUMED(15.40): Canary sends the ones the player has here.
+/// `secrets` is how many secret ones exist: the client shows it as the total,
+/// and counts the ones of the player by itself. Canary sends these instead.
 pub fn profile_achievements(
     writer: &mut Writer,
     points: u16,
@@ -279,13 +279,22 @@ pub fn profile_belongings(writer: &mut Writer, lists: [&[AmountView]; 5]) {
     }
 }
 
+/// Where an outfit, a mount or a familiar comes from, as the client numbers it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum LookOrigin {
+    Standard = 0,
+    Quest = 1,
+    Store = 2,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LookView<'a> {
     pub number: u16,
     pub name: &'a str,
     /// Only for outfits.
     pub addons: u8,
-    pub from_store: bool,
+    pub origin: LookOrigin,
     pub is_worn: bool,
 }
 
@@ -297,10 +306,9 @@ pub fn profile_looks(
     mount_colors: [u8; 4],
     familiars: &[LookView<'_>],
 ) {
-    const STORE: u8 = 2;
     const WORN: u32 = 1000;
     begin(writer, ProfilePage::Looks);
-    let origin = |look: &LookView<'_>| if look.from_store { STORE } else { 0 };
+    let origin = |look: &LookView<'_>| look.origin as u8;
     let worn = |look: &LookView<'_>| if look.is_worn { WORN } else { 0 };
     long_list(writer, outfits, |writer, look| {
         writer.u16(look.number).text(look.name).u8(look.addons);
@@ -801,7 +809,7 @@ mod tests {
             number: 1,
             name: "",
             addons: 0,
-            from_store: false,
+            origin: LookOrigin::Quest,
             is_worn: true,
         };
         let looks = (2 + 2 + 2 + 1 + 1 + 4 + 4) + (2 + 2 + 2 + 1 + 4 + 4) + (2 + 2 + 2 + 1 + 4);

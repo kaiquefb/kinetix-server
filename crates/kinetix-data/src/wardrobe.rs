@@ -18,6 +18,8 @@ pub struct Garment {
     pub free: bool,
     /// Whether the store sells it.
     pub in_store: bool,
+    /// Whether it is won by playing.
+    pub in_quest: bool,
     /// Sex for an outfit, 1 for male; vocation for a familiar.
     pub fits: u8,
     /// What a mount adds to the speed.
@@ -101,6 +103,7 @@ impl RawLook {
             premium: self.premium,
             free: self.free,
             in_store: self.from == Some(Source::Store),
+            in_quest: matches!(self.from, Some(Source::Quest | Source::Arena)),
             fits,
             speed: self.speed.unwrap_or(0),
         })

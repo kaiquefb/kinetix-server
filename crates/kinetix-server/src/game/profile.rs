@@ -5,14 +5,15 @@
 
 use kinetix_core::Element;
 use kinetix_data::proficiency::{Augment, Gain, Use};
+use kinetix_data::wardrobe::Garment;
 use kinetix_game::{
     Amounts, Badge, Belongings, ClosenessRequest, Creature, CreatureId, DRESSES, Job, Offer,
     TITLES, TierPower, Vocation, World, flat_bonus, level_for_experience, level_progress, slot,
 };
 use kinetix_protocol::{
     self as protocol, AchievementView, CLIENT_MAGIC, CLIENT_SKILLS, CloseView, Closeness,
-    DefencePage, GeneralPage, LookView, MasteryPage, MiscPage, NoProfile, OffencePage, ProfilePage,
-    ProfileRequest, StorePage, TitleView, WornView,
+    DefencePage, GeneralPage, LookOrigin, LookView, MasteryPage, MiscPage, NoProfile, OffencePage,
+    ProfilePage, ProfileRequest, StorePage, TitleView, WornView,
 };
 
 use super::{Game, inspect, session::Session, social, status, view};
@@ -271,7 +272,7 @@ fn write_achievements(session: &mut Session, world: &World, id: CreatureId) {
         )),
     });
     let views: Vec<_> = views.collect();
-    let secrets = small(views.iter().filter(|view| view.secret.is_some()).count());
+    let secrets = small(world.secret_achievements());
     let points = world.achievement_points(id);
     session.write(|writer| protocol::profile_achievements(writer, points, secrets, &views));
 }
@@ -302,6 +303,14 @@ fn write_belongings(session: &mut Session, world: &World, id: CreatureId) {
     });
 }
 
+fn origin(garment: &Garment) -> LookOrigin {
+    match (garment.in_store, garment.in_quest) {
+        (true, _) => LookOrigin::Store,
+        (_, true) => LookOrigin::Quest,
+        _ => LookOrigin::Standard,
+    }
+}
+
 fn write_looks(session: &mut Session, world: &World, id: CreatureId) {
     let Some(creature) = world.creature(id) else {
         return;
@@ -317,7 +326,7 @@ fn write_looks(session: &mut Session, world: &World, id: CreatureId) {
                 number: outfit.look,
                 name: &outfit.name,
                 addons,
-                from_store: outfit.in_store,
+                origin: origin(outfit),
                 is_worn: outfit.look == creature.outfit.look,
             });
     let mounts = world.mounts_of(id).into_iter();
@@ -327,7 +336,7 @@ fn write_looks(session: &mut Session, world: &World, id: CreatureId) {
             number: mount.look,
             name: &mount.name,
             addons: 0,
-            from_store: mount.in_store,
+            origin: origin(mount),
             is_worn: mount.number == player.closet.mount,
         });
     let familiars = world.familiars_of(id).into_iter();
@@ -335,7 +344,7 @@ fn write_looks(session: &mut Session, world: &World, id: CreatureId) {
         number: familiar.look,
         name: &familiar.name,
         addons: 0,
-        from_store: false,
+        origin: origin(familiar),
         is_worn: familiar.look == player.closet.familiar,
     });
     let (outfits, mounts): (Vec<_>, Vec<_>) = (outfits.collect(), mounts.collect());

@@ -936,6 +936,13 @@ impl World {
         owned.collect()
     }
 
+    /// How many achievements are a secret until someone gets them.
+    #[must_use]
+    pub fn secret_achievements(&self) -> usize {
+        let all = self.achievements.values();
+        all.filter(|achievement| achievement.secret).count()
+    }
+
     /// Counts one more of the times something has to be done for an
     /// achievement, which comes with the last one.
     pub(crate) fn strive(&mut self, id: CreatureId, achievement: u16, times: i64) {
@@ -1299,6 +1306,22 @@ mod tests {
         assert_eq!(numbers.len(), TITLES.len());
         assert_eq!(names.len(), TITLES.len());
         assert!(!numbers.contains(&0), "zero is for none");
+    }
+
+    #[test]
+    fn all_secret_achievements_are_counted() {
+        let mut world = World::default();
+        for (id, secret) in [(1, true), (2, false), (3, true)] {
+            world.add_achievement(Achievement {
+                id,
+                name: format!("Number {id}").into(),
+                description: "".into(),
+                secret,
+                grade: 1,
+                points: 1,
+            });
+        }
+        assert_eq!(world.secret_achievements(), 2);
     }
 
     #[test]

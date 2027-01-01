@@ -422,6 +422,7 @@ fn what_was_earned_and_bought_is_told_in_the_official_words() {
         premium: true,
         free: false,
         in_store,
+        in_quest: false,
         fits,
         speed: 0,
     };
@@ -599,6 +600,7 @@ fn who_is_on_sale_is_looked_at_without_coming_in() {
         premium: true,
         free: false,
         in_store: false,
+        in_quest: false,
         fits,
         speed: 0,
     };
