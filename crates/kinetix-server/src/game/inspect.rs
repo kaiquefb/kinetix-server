@@ -3,7 +3,9 @@
 
 //! Windows that tell about one thing: an item or the blessings.
 
-use kinetix_game::{Creature, CreatureId, Look, Profession, Sheet, Skull, Vocation, World};
+use kinetix_game::{
+    Creature, CreatureId, Examined, Look, Profession, Sheet, Skull, Vocation, World,
+};
 use kinetix_protocol::{self as protocol, BlessingsView, Inspected, Resource, TaskFunds};
 use tracing::debug;
 
@@ -15,17 +17,23 @@ const GREETING_RANGE: u16 = 8;
 impl Game {
     pub(super) fn inspect(&mut self, id: CreatureId, what: Inspected) {
         let world = self.world.borrow();
-        let (look, in_cyclopedia) = match what {
+        let (seen, in_cyclopedia) = match what {
             Inspected::Item(spot) => (world.examined(id, spot), false),
+            Inspected::Traded { theirs, index } => {
+                (world.examined_in_trade(id, theirs, index), false)
+            }
             Inspected::Type {
                 type_id,
                 count,
                 in_cyclopedia,
             } => {
-                let known = world.item_types().get(type_id).map(|_| Look {
-                    type_id,
-                    count: count.max(1).into(),
-                    ..Look::default()
+                let known = world.item_types().get(type_id).map(|_| Examined {
+                    look: Look {
+                        type_id,
+                        count: count.max(1).into(),
+                        ..Look::default()
+                    },
+                    icons: Vec::new(),
                 });
                 (known, in_cyclopedia)
             }
@@ -34,13 +42,13 @@ impl Game {
                 return self.world.borrow_mut().show_proficiency(id, weapon);
             }
         };
-        let Some(look) = look else {
+        let Some(seen) = seen else {
             drop(world);
             let mut world = self.world.borrow_mut();
             return world.refuse(id, kinetix_game::Refusal::NotPossible);
         };
         if let Some(session) = self.clients.get().by_player.get_mut(&id) {
-            write_inspection(session, &world, id, look, in_cyclopedia);
+            write_inspection(session, &world, id, &seen, in_cyclopedia);
         }
     }
 
@@ -189,9 +197,10 @@ fn write_inspection(
     session: &mut Session,
     world: &World,
     id: CreatureId,
-    look: Look,
+    seen: &Examined,
     in_cyclopedia: bool,
 ) {
+    let look = seen.look;
     let types = world.item_types();
     let sheet = world.sheet(look.type_id, look.tier);
     let about: Vec<_> = told(&sheet)
@@ -200,7 +209,9 @@ fn write_inspection(
         .collect();
     let number = world.creature(id).map_or(0, Creature::number);
     let item = (types.name(look.type_id), view::item_view(look, types));
-    session.write(|writer| protocol::inspection(writer, number, in_cyclopedia, item, &about));
+    session.write(|writer| {
+        protocol::inspection(writer, number, in_cyclopedia, item, (&seen.icons, &about))
+    });
 }
 
 pub fn write_blessings(session: &mut Session, world: &World, id: CreatureId) {

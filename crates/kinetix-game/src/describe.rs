@@ -95,6 +95,14 @@ impl List {
     }
 }
 
+/// Something that is looked at closely.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Examined {
+    pub look: crate::Look,
+    /// Of the imbuements in it.
+    pub icons: Vec<u16>,
+}
+
 impl World {
     /// Tells a player what it looks at.
     pub fn look(&mut self, id: CreatureId, spot: Spot, stack: u8, type_id: u16) {
@@ -146,15 +154,26 @@ impl World {
     /// How something a player points at looks, if it is close enough to be
     /// examined.
     #[must_use]
-    pub fn examined(&self, id: CreatureId, spot: Spot) -> Option<crate::Look> {
+    pub fn examined(&self, id: CreatureId, spot: Spot) -> Option<Examined> {
         let Spot::Tile(position) = spot else {
             let (_, item) = self.at_spot(id, spot)?;
-            return Some(ItemRef::Own(item).look());
+            return Some(self.examination(&ItemRef::Own(item)));
         };
         // No type has this number, so that whatever is on top is taken.
         let pointed = self.aimed_item(id, spot, 0, 0);
         let pointed = pointed.filter(|_| self.has_in_view(id, position))?;
-        Some(self.pointed_item(&pointed)?.look())
+        Some(self.examination(&self.pointed_item(&pointed)?))
+    }
+
+    pub(crate) fn examination(&self, item: &ItemRef<'_>) -> Examined {
+        let icons = match item {
+            ItemRef::Own(item) => self.icons_of(item),
+            _ => Vec::new(),
+        };
+        Examined {
+            look: item.look(),
+            icons,
+        }
     }
 
     pub fn look_at_creature(&mut self, id: CreatureId, other: CreatureId) {

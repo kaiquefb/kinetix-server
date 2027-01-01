@@ -155,7 +155,7 @@ pub use creature::{Creature, CreatureId, CreatureKind};
 pub use daily::{RewardNews, RewardTaken, RewardWall, StreakState};
 pub use daylight::Period;
 pub use depot::locker;
-pub use describe::{RuneNeeds, Sheet};
+pub use describe::{Examined, RuneNeeds, Sheet};
 pub use dossier::{Detail, Dossier};
 pub use echo::{EchoMark, Formation};
 pub use event::{Change, Dealt, GameEvent, Mark, MessageKind, Named};

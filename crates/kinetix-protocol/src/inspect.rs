@@ -21,6 +21,11 @@ pub enum Inspected {
         count: u8,
         in_cyclopedia: bool,
     },
+    /// Something in a trade with a player, by its place.
+    Traded {
+        theirs: bool,
+        index: u8,
+    },
     /// What a weapon gives to who masters it.
     Mastery(u16),
 }
@@ -33,6 +38,10 @@ impl Inspected {
                 type_id: reader.u16()?,
                 count: reader.u8()?,
                 in_cyclopedia: kind == 3,
+            },
+            2 => Self::Traded {
+                theirs: reader.u8()? != 0,
+                index: reader.u8()?,
             },
             4 => Self::Mastery(reader.u16()?),
             _ => return Err(WireError::InvalidValue),
@@ -80,13 +89,16 @@ pub fn inspection(
     player: u32,
     in_cyclopedia: bool,
     (name, item): (&str, ItemView),
-    about: &[(&str, &str)],
+    (icons, about): (&[u16], &[(&str, &str)]),
 ) {
     // One item, not what someone wears.
     writer.u8(0x76).bool(false).bool(in_cyclopedia).u32(player);
     writer.u8(1).text(name).item(item);
-    // Imbuements it has.
-    writer.u8(0);
+    let imbuements = u8::try_from(icons.len()).unwrap_or(u8::MAX);
+    writer.u8(imbuements);
+    for icon in icons.iter().take(imbuements.into()) {
+        writer.u16(*icon);
+    }
     let count = u8::try_from(about.len()).unwrap_or(u8::MAX);
     writer.u8(count);
     for (name, value) in about.iter().take(count.into()) {
@@ -184,9 +196,9 @@ mod tests {
             id: 9,
             extra: ItemExtra::Count(2),
         };
-        inspection(&mut writer, 5, true, ("A", item), &[("B", "C")]);
+        inspection(&mut writer, 5, true, ("A", item), (&[15], &[("B", "C")]));
         let expected = [
-            0x76, 0, 1, 5, 0, 0, 0, 1, 1, 0, b'A', 9, 0, 2, 0, 1, 1, 0, b'B', 1, 0, b'C',
+            0x76, 0, 1, 5, 0, 0, 0, 1, 1, 0, b'A', 9, 0, 2, 1, 15, 0, 1, 1, 0, b'B', 1, 0, b'C',
         ];
         assert_eq!(writer.into_bytes(), expected);
 

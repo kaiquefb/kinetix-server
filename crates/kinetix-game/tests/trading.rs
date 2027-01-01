@@ -394,6 +394,10 @@ fn both_get_what_they_saw_or_nothing_happens() {
     world.accept_trade(two);
     world.offer_trade(two, first(TOKEN), one, now);
     assert_eq!(world.bartered(one).len(), 1);
+    let seen = |theirs, index| world.examined_in_trade(one, theirs, index);
+    assert_eq!(seen(false, 0).unwrap().look.type_id, ROPE);
+    assert_eq!(seen(true, 0).unwrap().look.type_id, TOKEN);
+    assert!(seen(true, 1).is_none());
     world.accept_trade(one);
     world.accept_trade(one);
     assert_eq!((has(&world, one), has(&world, two)), ((1, 0), (0, 50)));

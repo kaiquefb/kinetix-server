@@ -102,15 +102,27 @@ impl World {
         offer.map_or_else(Vec::new, |offer| self.spread(offer.item))
     }
 
+    /// Something in the window of a trade, on one of its sides.
+    fn in_trade(&self, id: CreatureId, theirs: bool, index: u8) -> Option<&Item> {
+        let whose = if theirs { self.barters_with(id)? } else { id };
+        self.bartered(whose).get(usize::from(index)).copied()
+    }
+
+    /// What is told of it to who looks closely.
+    #[must_use]
+    pub fn examined_in_trade(
+        &self,
+        id: CreatureId,
+        theirs: bool,
+        index: u8,
+    ) -> Option<crate::Examined> {
+        let item = self.in_trade(id, theirs, index)?;
+        Some(self.examination(&ItemRef::Own(item)))
+    }
+
     /// Tells a player what it looks at in the window of a trade.
     pub fn look_in_trade(&mut self, id: CreatureId, theirs: bool, index: u8) {
-        let whose = if theirs {
-            self.barters_with(id)
-        } else {
-            Some(id)
-        };
-        let items = whose.map_or_else(Vec::new, |whose| self.bartered(whose));
-        let item = items.get(usize::from(index));
+        let item = self.in_trade(id, theirs, index);
         let text = item.map(|item| self.describe_item(&ItemRef::Own(item), 1));
         if let Some(text) = text {
             self.tell(id, MessageKind::Look, &format!("You see {text}"));

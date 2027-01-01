@@ -62,8 +62,12 @@ impl World {
     #[must_use]
     pub fn worn_icons(&self, id: CreatureId, place: u8) -> Vec<u16> {
         let item = self.body(id).and_then(|body| body.get(usize::from(place)));
-        let item = item.and_then(Option::as_ref).into_iter();
-        let imbued = item.flat_map(|item| self.imbued(item)).flatten();
+        let item = item.and_then(Option::as_ref);
+        item.map(|item| self.icons_of(item)).unwrap_or_default()
+    }
+
+    pub(crate) fn icons_of(&self, item: &Item) -> Vec<u16> {
+        let imbued = self.imbued(item).flatten();
         imbued.map(|(imbuement, _)| imbuement.icon).collect()
     }
 

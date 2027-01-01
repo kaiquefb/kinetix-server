@@ -6,7 +6,7 @@
 #
 #   strength   1, 2 or 3, as in [[strength]]
 #   category   what items say they take, in items.xml
-#   icon       the picture in the client
+#   icon       the picture in the client of the basic one: the others come after it
 #   premium    whether it takes premium
 #   storage    what a player has to have done to know it
 #   items      what it is made of

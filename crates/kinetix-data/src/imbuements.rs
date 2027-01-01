@@ -184,7 +184,8 @@ fn imbuement(
         description: raw.description,
         strength: raw.strength,
         category,
-        icon: raw.icon,
+        // The client has one picture for each strength, side by side.
+        icon: raw.icon + u16::from(raw.strength.saturating_sub(1)),
         premium: raw.premium,
         storage: raw.storage,
         parts: raw.items.iter().map(|it| (it.id, it.count)).collect(),
@@ -286,7 +287,7 @@ mod tests {
             panic!("there are three")
         };
         assert_eq!((scorch.number, &*scorch.name), (1, "Powerful Scorch"));
-        assert_eq!(&*scorch.family, "Scorch");
+        assert_eq!((&*scorch.family, scorch.icon), ("Scorch", 15));
         assert_eq!(scorch.turns, Some((Element::Fire, 50)));
         assert_eq!(
             (&scorch.parts[..], scorch.scroll),
