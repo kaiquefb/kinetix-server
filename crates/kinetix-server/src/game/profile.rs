@@ -351,20 +351,27 @@ fn write_looks(session: &mut Session, world: &World, id: CreatureId) {
 
 fn write_store(session: &mut Session, world: &World, id: CreatureId) {
     const NAMES: [&str; 8] = [
-        "Twist Of Fate",
-        "Wisdom Of Solitude",
-        "Spark Of The Phoenix",
-        "Fire Of The Suns",
+        "Twist of Fate",
+        "Wisdom of Solitude",
+        "Spark of the Phoenix",
+        "Fire of the Suns",
         "Spiritual Shielding",
-        "Embrace Of Tibia",
-        "Blood Of The Mountain",
-        "Heart Of The Mountain",
+        "Embrace of Tibia",
+        "Heart of the Mountain",
+        "Blood of the Mountain",
     ];
     let Some(player) = world.creature(id).and_then(Creature::player) else {
         return;
     };
     let small = |amount| u8::try_from(amount).unwrap_or(u8::MAX);
+    let boosts = player.boosts();
     let page = StorePage {
+        boosts: (boosts.store.1.into(), boosts.daily.1.into()),
+        // ASSUMED(15.40): those that it has now, and not all that it ever
+        // bought.
+        prey_cards: small(player.preys.cards as usize),
+        weekly_tasks: player.tasks.expansion,
+        instant_rewards: small(player.reward_tokens() as usize),
         blessings: NAMES.into_iter().zip(player.blessings).collect(),
         prey_places: player.preys.bought.into_iter().map(u8::from).sum(),
         charm_expansion: player.hunts.expansion,
@@ -377,6 +384,11 @@ fn write_store(session: &mut Session, world: &World, id: CreatureId) {
             .iter()
             .map(|dress| (dress.name, small(player.dresses(dress) as usize)))
             .filter(|(_, amount)| *amount > 0)
+            .collect(),
+        house_items: player
+            .house_items()
+            .into_iter()
+            .map(|(type_id, amount)| (type_id, world.item_types().name(type_id), amount))
             .collect(),
     };
     session.write(|writer| protocol::profile_store(writer, &page));

@@ -6,7 +6,7 @@
 //! Everything that could go wrong is looked at before anything is given, so
 //! that a product is given whole or not at all.
 
-use std::{borrow::Cow, sync::Arc};
+use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 
 use kinetix_core::{Attribute, Attributes, Data, Moment, Outfit};
 use kinetix_data::catalog::{Catalog, Offer, Service, Ware};
@@ -33,6 +33,8 @@ pub(crate) const COSMETIC_TOKENS: &str = "daily-reward.cosmetic-tokens";
 /// How many experience boosts were bought, and on which day.
 const BOOSTS: &str = "store.boosts-bought";
 const BOOST_DAY: &str = "store.boost-day";
+/// What was bought for the house: how many of each thing.
+const HOUSE_ITEMS: &str = "store.house-items";
 /// Holds a character until it chooses another name, for free.
 const NAME_LOCK: &str = "namelock";
 
@@ -139,6 +141,39 @@ impl Player {
     #[must_use]
     pub fn reward_tokens(&self) -> u32 {
         self.count(REWARD_TOKENS)
+    }
+
+    /// What it bought for its house, and how many of each.
+    /// Nothing tells of what was bought before this was counted.
+    #[must_use]
+    pub fn house_items(&self) -> Vec<(u16, u8)> {
+        let Some(Data::Map(all)) = self.data.get(HOUSE_ITEMS) else {
+            return Vec::new();
+        };
+        let read = all.iter().filter_map(|(type_id, count)| {
+            let count = u8::try_from(count.whole()?).unwrap_or(u8::MAX);
+            Some((type_id.parse().ok()?, count))
+        });
+        read.collect()
+    }
+
+    fn count_house_items(&mut self, pieces: &[Piece]) {
+        // Those with an amount are casks and kegs, which run out.
+        let bought = pieces.iter().filter_map(|piece| match piece.packed {
+            Some((inside, None)) => Some(inside),
+            _ => None,
+        });
+        let mut all = match self.data.get(HOUSE_ITEMS) {
+            Some(Data::Map(all)) => all.clone(),
+            _ => BTreeMap::new(),
+        };
+        for inside in bought {
+            let count = all.entry(inside.to_string()).or_insert(Data::Whole(0));
+            *count = Data::Whole(count.whole().unwrap_or(0).saturating_add(1));
+        }
+        if !all.is_empty() {
+            self.data.set(HOUSE_ITEMS, Some(Data::Map(all)));
+        }
     }
 
     /// Whether it has to choose another name, which costs nothing.
@@ -617,6 +652,9 @@ impl World {
         if !pieces.is_empty() {
             let inbox = self.check_store_inbox(id, &pieces)?;
             self.fill_store_inbox(id, inbox, &pieces, product.is_movable)?;
+            if let Some(player) = self.buyer_mut(id) {
+                player.count_house_items(&pieces);
+            }
         }
         if let Ware::Bundle(parts) = &product.ware {
             for part in parts {
@@ -1200,6 +1238,7 @@ mod tests {
             [(POTION, 50), (POTION, 100), (POTION, 100), kit, kit]
         );
         assert!(world.has_mount(id, 7));
+        assert_eq!(world.buyer(id).unwrap().house_items(), [(CHAIR, 2)]);
         let kits = |world: &World| {
             let items = world.belongings(id);
             let kits = items.into_iter().filter(|it| it.type_id == DECORATION_KIT);

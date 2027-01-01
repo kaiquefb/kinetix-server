@@ -337,28 +337,34 @@ pub fn profile_looks(
 /// What it has from the store.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StorePage<'a> {
+    /// Seconds left of the experience boosts of the store and of the day.
+    pub boosts: (u32, u32),
     pub blessings: Vec<(&'a str, u8)>,
     /// Places for preys opened beyond the usual ones.
     pub prey_places: u8,
+    pub prey_cards: u8,
+    pub weekly_tasks: bool,
+    /// Rewards of the day that can be taken anywhere.
+    pub instant_rewards: u8,
     pub charm_expansion: bool,
     pub hirelings: u8,
     /// What they know, in the numbers of the client.
     pub jobs: Vec<u8>,
     /// Their clothes, and how many of each.
     pub dresses: Vec<(&'a str, u8)>,
+    /// Things for the house, with their names and how many.
+    pub house_items: Vec<(u16, &'a str, u8)>,
 }
 
 pub fn profile_store(writer: &mut Writer, page: &StorePage<'_>) {
     begin(writer, ProfilePage::Store);
-    // Seconds left of the experience boosts of the store and of the day.
-    writer.u32(0).u32(0);
+    writer.u32(page.boosts.0).u32(page.boosts.1);
     list(writer, &page.blessings, |writer, &(name, amount)| {
         writer.text(name).u8(amount);
     });
-    // Prey cards bought are not told apart from the others.
-    writer.u8(page.prey_places).u8(0);
-    // The expansion of weekly tasks and rewards collected at once.
-    writer.bool(false).u8(0).bool(page.charm_expansion);
+    writer.u8(page.prey_places).u8(page.prey_cards);
+    writer.bool(page.weekly_tasks).u8(page.instant_rewards);
+    writer.bool(page.charm_expansion);
     writer.u8(page.hirelings);
     list(writer, &page.jobs, |writer, &job| {
         writer.u8(job);
@@ -366,8 +372,11 @@ pub fn profile_store(writer: &mut Writer, page: &StorePage<'_>) {
     list(writer, &page.dresses, |writer, &(name, amount)| {
         writer.text(name).u8(amount);
     });
-    // Things for the house are not counted.
-    writer.u16(0);
+    let count = u16::try_from(page.house_items.len()).unwrap_or(u16::MAX);
+    writer.u16(count);
+    for &(type_id, name, amount) in page.house_items.iter().take(count.into()) {
+        writer.u16(type_id).text(name).u8(amount);
+    }
 }
 
 /// Something worn: slot, name, item, icons of its imbuements and its
@@ -791,11 +800,19 @@ mod tests {
             hirelings: 2,
             jobs: vec![0, 3],
             dresses: vec![("Hydra Dress", 1)],
+            house_items: vec![(7, "anvil", 3)],
             ..page
         };
         let mut writer = Writer::default();
         profile_store(&mut writer, &page);
-        let end = [&[2, 2, 0, 3, 1, 11, 0][..], b"Hydra Dress", &[1, 0, 0]].concat();
+        let end = [
+            &[2, 2, 0, 3, 1, 11, 0][..],
+            b"Hydra Dress",
+            &[1, 1, 0, 7, 0, 5, 0],
+            b"anvil",
+            &[3],
+        ]
+        .concat();
         assert!(writer.as_bytes().ends_with(&end));
         assert_eq!(length(|w| profile_badges(w, true, "", &[])), 3 + 3 + 2 + 1);
         let badges = [(9, "Hero")];

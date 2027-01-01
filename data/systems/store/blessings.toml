@@ -31,7 +31,7 @@ picture = "All_PvE_Blessings.png"
 
 [[product]]
 name = "Blood of the Mountain"
-blessing = 7
+blessing = 8
 price = 25
 picture = "Blood_of_the_Mountain.png"
 
@@ -48,7 +48,7 @@ description = """
 
 [[product]]
 name = "Heart of the Mountain"
-blessing = 8
+blessing = 7
 price = 25
 picture = "Heart_of_the_Mountain.png"
 
