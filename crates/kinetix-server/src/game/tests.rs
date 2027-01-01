@@ -1974,6 +1974,9 @@ async fn things_are_inspected_and_named() {
     };
     say(&mut game, 1, ClientMessage::Inspect(unknown));
     assert_ne!(first_byte(&mut inbox), Some(INSPECTION));
+    let taught = Inspected::Mastery(COIN);
+    say(&mut game, 1, ClientMessage::Inspect(taught));
+    assert!(drain(&mut inbox).starts_with(&[INSPECTION, 0, 2]));
     say(&mut game, 1, ClientMessage::AskNames(vec![(COIN, 7)]));
     let [low, high] = COIN.to_le_bytes();
     assert_eq!(drain(&mut inbox), [NAMES, 1, low, high, 7, 0, 0]);

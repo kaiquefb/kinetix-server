@@ -6,7 +6,9 @@
 use kinetix_game::{
     Creature, CreatureId, Examined, Look, Profession, Sheet, Skull, Vocation, World,
 };
-use kinetix_protocol::{self as protocol, BlessingsView, Inspected, Resource, TaskFunds};
+use kinetix_protocol::{
+    self as protocol, BlessingsView, InspectWindow, Inspected, Resource, TaskFunds,
+};
 use tracing::debug;
 
 use super::{Game, bestiary, prey, session::Session, view};
@@ -16,31 +18,40 @@ const GREETING_RANGE: u16 = 8;
 
 impl Game {
     pub(super) fn inspect(&mut self, id: CreatureId, what: Inspected) {
+        if let Inspected::Mastery(weapon) = what {
+            self.world.borrow_mut().show_proficiency(id, weapon);
+        }
         let world = self.world.borrow();
-        let (seen, in_cyclopedia) = match what {
-            Inspected::Item(spot) => (world.examined(id, spot), false),
-            Inspected::Traded { theirs, index } => {
-                (world.examined_in_trade(id, theirs, index), false)
-            }
+        let of_type = |type_id, count: u8| {
+            let known = world.item_types().get(type_id);
+            known.map(|_| Examined {
+                look: Look {
+                    type_id,
+                    count: count.max(1).into(),
+                    ..Look::default()
+                },
+                icons: Vec::new(),
+            })
+        };
+        let (seen, window) = match what {
+            Inspected::Item(spot) => (world.examined(id, spot), InspectWindow::Inspection),
+            Inspected::Traded { theirs, index } => (
+                world.examined_in_trade(id, theirs, index),
+                InspectWindow::Inspection,
+            ),
             Inspected::Type {
                 type_id,
                 count,
                 in_cyclopedia,
             } => {
-                let known = world.item_types().get(type_id).map(|_| Examined {
-                    look: Look {
-                        type_id,
-                        count: count.max(1).into(),
-                        ..Look::default()
-                    },
-                    icons: Vec::new(),
-                });
-                (known, in_cyclopedia)
+                let window = if in_cyclopedia {
+                    InspectWindow::Cyclopedia
+                } else {
+                    InspectWindow::Inspection
+                };
+                (of_type(type_id, count), window)
             }
-            Inspected::Mastery(weapon) => {
-                drop(world);
-                return self.world.borrow_mut().show_proficiency(id, weapon);
-            }
+            Inspected::Mastery(weapon) => (of_type(weapon, 1), InspectWindow::Proficiency),
         };
         let Some(seen) = seen else {
             drop(world);
@@ -48,7 +59,7 @@ impl Game {
             return world.refuse(id, kinetix_game::Refusal::NotPossible);
         };
         if let Some(session) = self.clients.get().by_player.get_mut(&id) {
-            write_inspection(session, &world, id, &seen, in_cyclopedia);
+            write_inspection(session, &world, id, &seen, window);
         }
     }
 
@@ -198,7 +209,7 @@ fn write_inspection(
     world: &World,
     id: CreatureId,
     seen: &Examined,
-    in_cyclopedia: bool,
+    window: InspectWindow,
 ) {
     let look = seen.look;
     let types = world.item_types();
@@ -209,9 +220,8 @@ fn write_inspection(
         .collect();
     let number = world.creature(id).map_or(0, Creature::number);
     let item = (types.name(look.type_id), view::item_view(look, types));
-    session.write(|writer| {
-        protocol::inspection(writer, number, in_cyclopedia, item, (&seen.icons, &about))
-    });
+    session
+        .write(|writer| protocol::inspection(writer, number, window, item, (&seen.icons, &about)));
 }
 
 pub fn write_blessings(session: &mut Session, world: &World, id: CreatureId) {

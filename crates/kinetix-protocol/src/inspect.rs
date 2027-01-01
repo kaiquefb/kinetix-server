@@ -30,6 +30,14 @@ pub enum Inspected {
     Mastery(u16),
 }
 
+/// The window that shows an item which was asked about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InspectWindow {
+    Inspection,
+    Cyclopedia,
+    Proficiency,
+}
+
 impl Inspected {
     pub(crate) fn read(reader: &mut Reader<'_>) -> Result<Self, WireError> {
         Ok(match reader.u8()? {
@@ -87,12 +95,17 @@ pub fn inspection_state(writer: &mut Writer, player: u32, state: u8) {
 pub fn inspection(
     writer: &mut Writer,
     player: u32,
-    in_cyclopedia: bool,
+    window: InspectWindow,
     (name, item): (&str, ItemView),
     (icons, about): (&[u16], &[(&str, &str)]),
 ) {
     // One item, not what someone wears.
-    writer.u8(0x76).bool(false).bool(in_cyclopedia).u32(player);
+    let window = match window {
+        InspectWindow::Inspection => 0,
+        InspectWindow::Cyclopedia => 1,
+        InspectWindow::Proficiency => 2,
+    };
+    writer.u8(0x76).bool(false).u8(window).u32(player);
     writer.u8(1).text(name).item(item);
     let imbuements = u8::try_from(icons.len()).unwrap_or(u8::MAX);
     writer.u8(imbuements);
@@ -196,7 +209,14 @@ mod tests {
             id: 9,
             extra: ItemExtra::Count(2),
         };
-        inspection(&mut writer, 5, true, ("A", item), (&[15], &[("B", "C")]));
+        let about = (&[15][..], &[("B", "C")][..]);
+        inspection(
+            &mut writer,
+            5,
+            InspectWindow::Cyclopedia,
+            ("A", item),
+            about,
+        );
         let expected = [
             0x76, 0, 1, 5, 0, 0, 0, 1, 1, 0, b'A', 9, 0, 2, 1, 15, 0, 1, 1, 0, b'B', 1, 0, b'C',
         ];

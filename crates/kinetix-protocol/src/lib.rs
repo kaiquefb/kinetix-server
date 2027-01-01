@@ -118,8 +118,8 @@ pub use imbuing::{
     outcome, worn_imbuements,
 };
 pub use inspect::{
-    BlessingsView, Closeness, Inspected, blessings, blessings_dialog, inspection, inspection_state,
-    type_names,
+    BlessingsView, Closeness, InspectWindow, Inspected, blessings, blessings_dialog, inspection,
+    inspection_state, type_names,
 };
 pub use instances::{
     InstanceDay, InstanceHunt, InstanceOffer, InstanceRequest, InstanceWindow, instance_area,
