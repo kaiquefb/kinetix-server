@@ -398,7 +398,7 @@ fn hunting_gives_experience_and_loot_and_the_monster_comes_back() {
     assert!(levels[0].starts_with("You advanced from Level 20 to Level"));
     assert_eq!(
         told(&events, MessageKind::Loot),
-        ["Loot of a rat: 150 gold coins."]
+        ["Loot of a rat: {5|150 gold coins}."]
     );
     assert_eq!(world.creature(hero).unwrap().target(), None);
     // Nobody waits for it in the place where it is born.
@@ -570,7 +570,7 @@ fn events_change_what_everyone_gets() {
     let events = live(&mut world, 35);
     let loot = told(&events, MessageKind::Loot);
     assert!(
-        loot.len() == 2 && loot.iter().all(|it| it.ends_with(": gold coin.")),
+        loot.len() == 2 && loot.iter().all(|it| it.ends_with("|gold coin}.")),
         "{loot:?}"
     );
     let count = |world: &World| [5, 15].map(|x| world.creatures_at(at(x, 10)).count());

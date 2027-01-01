@@ -423,7 +423,9 @@ impl World {
             .collect()
     }
 
-    /// Everything in a container, by name.
+    /// Everything in a container, each with its number before the name, as
+    /// `{3031|2 gold coins}`: with it the client knows what a thing is worth
+    /// and gives its name a color.
     pub(crate) fn list_contents(&self, container: crate::ContainerId) -> Vec<String> {
         // Piles of the same type are told as one.
         let mut found: Vec<(u16, u32)> = Vec::new();
@@ -441,7 +443,10 @@ impl World {
         }
         found
             .into_iter()
-            .map(|(type_id, count)| self.describe_units(type_id, count))
+            .map(|(type_id, count)| {
+                let name = self.describe_units(type_id, count);
+                format!("{{{type_id}|{name}}}")
+            })
             .collect()
     }
 
