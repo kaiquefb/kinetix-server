@@ -361,6 +361,13 @@ fn bare_hands_attack_and_defend_as_the_client_tells() {
     assert_eq!(world.weapon_damage(hero), (150, 150 + 2 * 19));
     assert_eq!(world.attack_value(hero), 169);
     assert_eq!(world.defense(hero), 7 * 70 / 40);
+    // What is told of each number adds up to it.
+    let (held, skill, whole) = world.held_defense(hero);
+    assert_eq!((held, skill), (7.0, kinetix_data::gear::FightSkill::Fist));
+    assert!((whole - 12.25).abs() < 1e-9);
+    let parts = world.mitigation_parts(hero);
+    let told = (parts.defense + parts.skill) * parts.gear * parts.wheel;
+    assert!(parts.skill > 0.0 && (world.mitigation(hero) - told).abs() <= 0.01);
 }
 
 #[test]
@@ -1852,6 +1859,8 @@ fn a_cleaving_weapon_reaches_who_stands_beside_the_target() {
         let row = [rat(10, 9), rat(9, 9), rat(11, 9), rat(10, 8), rat(9, 10)];
         let lost = |world: &World| row.map(|id| 100_000 - world.creature(id).unwrap().health());
         world.equip(hero, vec![item(weapon, slot::LEFT_HAND, 1)]);
+        assert_eq!(world.cleave_part(hero), if cleaves { 50 } else { 0 });
+        assert!(world.hit_chances(hero).is_empty());
         world.attack(hero, Some(row[0]));
         live(&mut world, 60);
         let first = lost(&world);
@@ -3048,4 +3057,16 @@ fn a_server_sets_the_price_and_the_strength_of_charms() {
     assert_eq!(hunts.charm_points(&world.charm_rules).left, 5);
     assert_eq!(world.charm_rules.strength(Charm::Zap, 2), 200);
     assert_eq!(world.charm_rules.strength(Charm::Zap, 0), 0);
+}
+
+#[test]
+fn the_chance_to_hit_is_told_for_each_distance_reached() {
+    let mut world = world(&[]);
+    let hero = world.add_creature(knight("Hero", 1, 200, at(10, 10)));
+    world.equip(hero, vec![item(SPEAR, slot::LEFT_HAND, 1)]);
+    let told = world.hit_chances(hero);
+    assert_eq!(told.iter().map(|it| it.0).collect::<Vec<_>>(), [1, 2, 3, 4]);
+    assert!(told.iter().all(|&(_, chance)| (1..=75).contains(&chance)));
+    // Thrown things hit best at two tiles.
+    assert!(told.iter().all(|it| it.1 <= told[1].1));
 }

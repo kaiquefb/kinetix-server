@@ -284,9 +284,7 @@ impl World {
         from: Position,
         to: Position,
     ) -> Option<(Vec<CreatureId>, u32)> {
-        let worn = self.worn_notes(id);
-        let percent: i32 = worn.map(|notes| i32::from(notes.cleave)).sum();
-        let percent = u32::try_from(percent).ok().filter(|&it| it > 0)?;
+        let percent = Some(self.cleave_part(id)).filter(|&it| it > 0)?;
         if crate::path::distance(from, to) != 1 {
             return None;
         }
@@ -302,6 +300,48 @@ impl World {
         let there = tiles.into_iter().flatten();
         let there = there.flat_map(|tile| self.creatures_at(tile)).collect();
         Some((there, percent))
+    }
+
+    /// How much of a blow those beside the target suffer, in a hundred.
+    #[must_use]
+    pub fn cleave_part(&self, id: CreatureId) -> u32 {
+        let worn = self.worn_notes(id);
+        let percent: i32 = worn.map(|notes| i32::from(notes.cleave)).sum();
+        u32::try_from(percent).unwrap_or(0)
+    }
+
+    /// The chance of a shot to hit at each distance it reaches, in a hundred.
+    /// Nothing for what does not shoot.
+    #[must_use]
+    pub fn hit_chances(&self, id: CreatureId) -> Vec<(u8, u32)> {
+        const FARTHEST: u8 = 7;
+        let Some((_, _, gear)) = self.weapon(id) else {
+            return Vec::new();
+        };
+        let (shot, best, more) = match gear.arm {
+            Arm::Launcher(kind) => match self.ammunition(id, kind) {
+                Some((_, _, _, shot)) => {
+                    (Shot::of(shot.missile), shot.max_hit_chance, gear.hit_chance)
+                }
+                None => return Vec::new(),
+            },
+            Arm::Thrown => (Shot::Thrown, 0, 0),
+            _ => return Vec::new(),
+        };
+        let skill = self.skill_level(id, FightSkill::Distance as usize);
+        let reach = u8::try_from(self.perk(id, Gain::Range)).unwrap_or(0);
+        let range = gear.range.max(1).saturating_add(reach).min(FARTHEST);
+        (1..=range)
+            .map(|far| {
+                if self.perfect_shot_at(id, far) > 0 {
+                    return (far, 100);
+                }
+                let chance = hit_chance(shot, best, skill, far.into());
+                let chance = chance.saturating_add_signed(more.into());
+                let chance = chance.saturating_add(self.perk(id, Gain::HitChance) / 100);
+                (far, chance.min(100))
+            })
+            .collect()
     }
 
     /// Draws how much a blow does.

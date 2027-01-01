@@ -184,12 +184,6 @@ fn write_general(session: &mut Session, world: &World, id: CreatureId) {
     let food = world.food_left(id);
     let (experience_rate, stamina_rate) = world.experience_rates(id);
     let (magic, skills) = status::levels_of(world, id, player);
-    let element_magic = Element::ALL.into_iter().filter_map(|element| {
-        let more = world.magic_level_of(id, element);
-        let more = i32::from(more) - i32::from(world.magic_level(id));
-        let more = i16::try_from(more).ok().filter(|&more| more > 0)?;
-        Some((status::client_element(element), more))
-    });
     let page = GeneralPage {
         experience: player.experience,
         level: small(player.level),
@@ -211,7 +205,7 @@ fn write_general(session: &mut Session, world: &World, id: CreatureId) {
         ),
         magic,
         skills,
-        element_magic: element_magic.collect(),
+        element_magic: status::element_magic(world, id),
     };
     session.write(|writer| protocol::profile_general(writer, &page));
 }
@@ -534,17 +528,18 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
     let skill = facts.kind as usize;
     let onslaught = tier_parts(world, id, TierPower::Onslaught);
     let calendar = tier_favor(world, id, TierPower::Onslaught);
+    let (flat, value) = (flat_bonus(player.level), world.attack_value(id));
     let page = OffencePage {
         critical_chance: [chance.0, chance.1, chance.2, chance.3, chance.4, 0, 0],
         critical_damage: [damage.0, damage.1, damage.2, damage.3, damage.4, 0],
         life_leech: [life.0, life.2, life.3, life.4, 0],
         mana_leech: [mana.0, mana.2, mana.3, mana.4, 0],
-        flat_bonus: small(flat_bonus(player.level)),
-        damage: small(world.attack_value(id)),
+        flat_bonus: small(flat),
+        damage: small(value),
         attack: facts.attack,
         skill: (
             CLIENT_SKILLS.get(skill).copied().unwrap_or(CLIENT_MAGIC),
-            i16::try_from(facts.skill).unwrap_or(i16::MAX),
+            made_by_skill(value, i64::from(flat) + i64::from(facts.attack)),
         ),
         element: status::client_element(Element::Physical),
         converted: (converted, status::client_element(element)),
@@ -558,10 +553,22 @@ fn write_offence(session: &mut Session, world: &World, id: CreatureId) {
         perfect_shot: std::array::from_fn(|far| {
             small(world.perfect_shot_at(id, u8::try_from(far + 1).unwrap_or(0)))
         }),
+        cleave: i32::try_from(world.cleave_part(id) * 100).unwrap_or(0),
+        accuracy: world
+            .hit_chances(id)
+            .into_iter()
+            .map(|(far, chance)| (far, i32::try_from(chance * 100).unwrap_or(0)))
+            .collect(),
         mastery: mastery_page(world, id),
-        ..OffencePage::default()
     };
     session.write(|writer| protocol::profile_offence(writer, &page));
+}
+
+/// The client shows parts that add up to the whole: what is not from the rest
+/// is from the skill, which takes some of it away while it is low.
+/// ASSUMED(15.40): the same as Canary does for the attack.
+fn made_by_skill(whole: u32, rest: i64) -> i16 {
+    i16::try_from(i64::from(whole) - rest).unwrap_or(i16::MAX)
 }
 
 /// What the perks of the weapon held give.
@@ -645,31 +652,37 @@ fn mastery_augments(world: &World, id: CreatureId) -> Vec<(u16, u8, i32)> {
 }
 
 fn write_defence(session: &mut Session, world: &World, id: CreatureId) {
-    const SHIELDING: usize = 5;
-    let resistances = Element::ALL.into_iter().filter_map(|element| {
-        let wheel = world
-            .wheel(id)
-            .map(|wheel| wheel.powers().resistance(element));
-        let value = world.resistance(id, element) * 100 + i32::from(wheel.unwrap_or(0));
-        (value != 0).then(|| (status::client_element(element), value))
-    });
-    let defense = small(world.defense(id));
-    let skill = world.skill_level(id, SHIELDING);
-    // Small by far.
+    let defense = world.defense(id);
+    let (held, skill, _) = world.held_defense(id);
+    // Small by far, and what multiplies is a part of one.
     #[allow(clippy::cast_possible_truncation)]
-    let mitigation = (world.mitigation(id) * 100.0).round() as i32;
-    const NEUTRAL: i32 = 10_000;
+    let hundredths = |part: f64| (part * 100.0).round() as i32;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let held = held.round().max(0.0) as u32;
+    let parts = world.mitigation_parts(id);
     let powers = world.wheel(id).map(kinetix_game::Wheel::powers);
-    let more = powers.map_or(0, |powers| i32::try_from(powers.mitigation).unwrap_or(0));
     let dodge = powers.map_or(0, |powers| i32::from(powers.dodge));
     let ruse = tier_parts(world, id, TierPower::Ruse);
     let calendar = tier_favor(world, id, TierPower::Ruse);
     let page = DefencePage {
         armor: small(world.armor(id)),
         mantra: small(world.shared_mantra(id)),
-        defense: (defense, defense),
-        skill: (6, i16::try_from(skill).unwrap_or(i16::MAX), 0),
-        mitigation: [mitigation, NEUTRAL, 0, 0, NEUTRAL + more],
+        defense: (small(defense), small(held)),
+        skill: (
+            CLIENT_SKILLS
+                .get(skill as usize)
+                .copied()
+                .unwrap_or(CLIENT_MAGIC),
+            made_by_skill(defense, held.into()),
+            0,
+        ),
+        mitigation: [
+            hundredths(world.mitigation(id)),
+            hundredths(parts.gear * 100.0),
+            hundredths(parts.defense),
+            hundredths(parts.skill),
+            hundredths(parts.wheel * 100.0),
+        ],
         dodge: [
             ruse.0 + ruse.1 + dodge + calendar,
             ruse.0,
@@ -678,7 +691,8 @@ fn write_defence(session: &mut Session, world: &World, id: CreatureId) {
             dodge,
             calendar,
         ],
-        resistances: resistances.collect(),
+        reflection: small(world.flat_reflection(id)),
+        resistances: status::resistances(world, id),
         ..DefencePage::default()
     };
     session.write(|writer| protocol::profile_defence(writer, &page));

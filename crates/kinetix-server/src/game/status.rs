@@ -122,6 +122,28 @@ pub fn levels_of(
     (magic, skills)
 }
 
+/// What is added to the magic level of each element.
+pub fn element_magic(world: &World, id: CreatureId) -> Vec<(u8, i16)> {
+    let common = i32::from(world.magic_level(id));
+    let more = Element::ALL.into_iter().filter_map(|element| {
+        let more = i32::from(world.magic_level_of(id, element)) - common;
+        let more = i16::try_from(more).ok().filter(|&more| more > 0)?;
+        Some((client_element(element), more))
+    });
+    more.collect()
+}
+
+/// How much less of each element there is, in hundredths of a percent.
+pub fn resistances(world: &World, id: CreatureId) -> Vec<(u8, i32)> {
+    let powers = world.wheel(id).map(kinetix_game::Wheel::powers);
+    let all = Element::ALL.into_iter().filter_map(|element| {
+        let wheel = powers.map_or(0, |powers| i32::from(powers.resistance(element)));
+        let value = world.resistance(id, element) * 100 + wheel;
+        (value != 0).then(|| (client_element(element), value))
+    });
+    all.collect()
+}
+
 fn skills_of(world: &World, id: CreatureId, player: &Player) -> Skills {
     let (magic, weapons) = levels_of(world, id, player);
     let facts = world.weapon_facts(id);
@@ -149,6 +171,9 @@ fn skills_of(world: &World, id: CreatureId, player: &Player) -> Skills {
         defense: small(world.defense(id)),
         armor: small(world.armor(id)),
         mantra: small(world.shared_mantra(id)),
+        element_magic: element_magic(world, id),
+        reflection: small(world.flat_reflection(id)),
+        resistances: resistances(world, id),
         onslaught: tier(TierPower::Onslaught),
         // Smaller than ten thousand.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]

@@ -202,9 +202,11 @@ pub struct Skill {
     pub progress: u16,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Skills {
     pub magic: Skill,
+    /// More magic level, by element.
+    pub element_magic: Vec<(u8, i16)>,
     /// Fist, club, sword, axe, distance, shielding and fishing.
     pub weapons: [Skill; 7],
     /// In hundredths of an ounce.
@@ -226,6 +228,10 @@ pub struct Skills {
     pub onslaught: u16,
     pub mitigation: u16,
     pub dodge: u16,
+    /// Given back of each blow.
+    pub reflection: u16,
+    /// By element.
+    pub resistances: Vec<(u8, i32)>,
     pub momentum: u16,
     pub transcendence: u16,
     pub amplification: u16,
@@ -238,8 +244,11 @@ pub fn skills(writer: &mut Writer, skills: &Skills) {
         writer.u16(skill.level).u16(skill.base).u16(skill.loyal);
         writer.u16(skill.progress);
     }
-    // Magic level bonuses by element.
-    writer.u8(0);
+    let count = u8::try_from(skills.element_magic.len()).unwrap_or(u8::MAX);
+    writer.u8(count);
+    for &(element, more) in skills.element_magic.iter().take(count.into()) {
+        writer.u8(element).i16(more);
+    }
     // Total and base capacity.
     writer.u32(skills.capacity).u32(skills.capacity);
     writer.u16(skills.flat_bonus);
@@ -253,10 +262,13 @@ pub fn skills(writer: &mut Writer, skills: &Skills) {
     writer.u16(skills.defense).u16(skills.armor);
     writer.u16(skills.mantra);
     writer.decimal(skills.mitigation.into(), 4);
-    // Reflection comes after it.
-    writer.decimal(skills.dodge.into(), 4).u16(0);
-    // Resistances.
-    writer.u8(0);
+    writer.decimal(skills.dodge.into(), 4);
+    writer.u16(skills.reflection);
+    let count = u8::try_from(skills.resistances.len()).unwrap_or(u8::MAX);
+    writer.u8(count);
+    for &(element, part) in skills.resistances.iter().take(count.into()) {
+        writer.u8(element).decimal(part, 4);
+    }
     for part in [skills.momentum, skills.transcendence, skills.amplification] {
         writer.decimal(part.into(), 4);
     }
@@ -356,6 +368,15 @@ mod tests {
         assert_eq!(
             length(|w| skills(w, &Skills::default())),
             1 + skill_levels + combat
+        );
+        let more = Skills {
+            element_magic: vec![(0, 1); 2],
+            resistances: vec![(1, 300); 3],
+            ..Skills::default()
+        };
+        assert_eq!(
+            length(|w| skills(w, &more)),
+            1 + skill_levels + combat + 2 * 3 + 3 * (1 + 5)
         );
         assert_eq!(
             length(|w| basic_data(w, Basics::default(), &[1, 2])),

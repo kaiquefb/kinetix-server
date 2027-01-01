@@ -35,6 +35,27 @@ pub struct Rates {
     pub helps_beginners: bool,
 }
 
+/// What the mitigation of a player is made of. The first two are percents that
+/// add up, and the others multiply them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MitigationParts {
+    pub defense: f64,
+    pub skill: f64,
+    pub gear: f64,
+    pub wheel: f64,
+}
+
+impl Default for MitigationParts {
+    fn default() -> Self {
+        Self {
+            defense: 0.0,
+            skill: 0.0,
+            gear: 1.0,
+            wheel: 1.0,
+        }
+    }
+}
+
 impl Default for Rates {
     fn default() -> Self {
         Self {
@@ -459,15 +480,25 @@ impl World {
     /// The most a block can stop.
     #[must_use]
     pub fn defense(&self, id: CreatureId) -> u32 {
-        const BARE_HANDS: u32 = 7;
         if let Some(creature) = self.creature(id)
             && let Some(monster) = creature.monster()
         {
             let defense = crate::combat::share(monster.kind.defense, self.forge_defense(id));
             return defense.saturating_add_signed(creature.extra_defense());
         }
+        // Small and not negative by construction.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let defense = self.held_defense(id).2.max(0.0) as u32;
+        defense
+    }
+
+    /// What a player holds defends this much, with this skill, and both
+    /// together are the last number.
+    #[must_use]
+    pub fn held_defense(&self, id: CreatureId) -> (f64, FightSkill, f64) {
+        const BARE_HANDS: u32 = 7;
         if self.creature(id).and_then(Creature::player).is_none() {
-            return 0;
+            return (0.0, FightSkill::Fist, 0.0);
         }
         let weapon = self.weapon(id).map(|(_, _, gear)| gear);
         // What a weapon adds counts only beside a shield.
@@ -488,12 +519,9 @@ impl World {
         // ASSUMED(15.40): players worked it out from what the client showed in
         // the balanced mode (the page of formulas of the wiki); when the modes
         // ended the shields themselves got better (tibia.com, news 8833).
-        let skill = f64::from(self.skill_level(id, skill as usize));
-        let defense = (f64::from(value) + self.perk_defense(id)) * (skill + 10.0) / 40.0;
-        // Small and not negative by construction.
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let defense = defense.max(0.0) as u32;
-        defense
+        let level = f64::from(self.skill_level(id, skill as usize));
+        let value = f64::from(value) + self.perk_defense(id);
+        (value, skill, value * (level + 10.0) / 40.0)
     }
 
     /// Percentage of any damage that shielding takes away.
@@ -505,8 +533,16 @@ impl World {
         if let Some(monster) = creature.monster() {
             return monster.kind.mitigation * f64::from(self.forge_defense(id)) / 100.0;
         }
-        let Some(player) = creature.player() else {
-            return 0.0;
+        let parts = self.mitigation_parts(id);
+        let whole = (parts.skill + parts.defense) * parts.gear * parts.wheel;
+        (whole * 100.0).ceil() / 100.0
+    }
+
+    /// What the mitigation of a player is made of.
+    #[must_use]
+    pub fn mitigation_parts(&self, id: CreatureId) -> MitigationParts {
+        let Some(player) = self.creature(id).and_then(Creature::player) else {
+            return MitigationParts::default();
         };
         // ASSUMED(15.40): there is no fighting mode any more and Canary keeps
         // the numbers of the attacking one.
@@ -532,9 +568,12 @@ impl World {
             f64::from(self.skill_level(id, FightSkill::Shielding as usize)) * rules.skill / 100.0;
         let distance = if ranged { rules.weapon } else { 1.0 };
         let more = self.powers(id).map_or(0, |powers| powers.mitigation);
-        let whole = (skill + factor * defense / 100.0) * FIGHTING * distance;
-        let whole = whole * (1.0 + f64::from(more) / 10_000.0);
-        (whole * 100.0).ceil() / 100.0
+        MitigationParts {
+            defense: factor * defense / 100.0 * FIGHTING,
+            skill: skill * FIGHTING,
+            gear: distance,
+            wheel: 1.0 + f64::from(more) / 10_000.0,
+        }
     }
 
     /// Percentage of an element that does nothing to a creature.

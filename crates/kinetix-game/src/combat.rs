@@ -833,7 +833,8 @@ impl World {
     }
 
     /// What the equipment of a player gives back of each blow.
-    fn flat_reflection(&self, id: CreatureId) -> u32 {
+    #[must_use]
+    pub fn flat_reflection(&self, id: CreatureId) -> u32 {
         self.worn_notes(id)
             .map(|notes| u32::from(notes.reflect))
             .sum()

@@ -477,7 +477,8 @@ pub struct OffencePage {
     /// The most an attack does and the attack of the weapon.
     pub damage: u16,
     pub attack: u16,
-    /// The skill it uses, as the client numbers it, with its level.
+    /// The skill it uses, as the client numbers it, with what it does to
+    /// the number.
     pub skill: (u8, i16),
     pub element: u8,
     pub converted: (i32, u8),
@@ -571,9 +572,10 @@ pub struct DefencePage {
     pub reflection: u16,
     pub armor: u16,
     pub mantra: u16,
-    /// Of the character and of what it holds.
+    /// All of it, and what is from the equipment.
     pub defense: (u16, u16),
-    /// The skill it uses, with its level and what the wheel adds.
+    /// The skill it uses, with what it does to the number, and what the wheel
+    /// adds.
     pub skill: (u8, i16, u16),
     /// Total, equipment, defence, skill and wheel. The second and the last
     /// ones multiply.
