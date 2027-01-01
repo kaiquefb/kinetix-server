@@ -61,7 +61,10 @@ fn state(world: &World, id: CreatureId, slot: usize, prey: &Prey) -> PreyState {
     if prey.any {
         let races = world.beasts().map(|(beast, _)| beast.race);
         let races = races.filter(|&race| world.may_draw(Draw::Prey, race));
-        return PreyState::ChoosingAny(races.collect());
+        return PreyState::ChoosingAny {
+            bonus,
+            races: races.collect(),
+        };
     }
     // The client answers with a place in this list, so one that is gone must
     // not move the others.

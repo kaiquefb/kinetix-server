@@ -71,7 +71,11 @@ pub enum PreyState {
         bonus: Option<BonusView>,
         choices: Vec<Quarry>,
     },
-    ChoosingAny(Vec<u16>),
+    /// The same, among all of them.
+    ChoosingAny {
+        bonus: Option<BonusView>,
+        races: Vec<u16>,
+    },
 }
 
 fn bonus(writer: &mut Writer, view: BonusView) {
@@ -120,9 +124,13 @@ pub fn prey(writer: &mut Writer, slot: u8, state: &PreyState, free_in: u32, rene
                 quarry(writer, choice);
             }
         }
-        PreyState::ChoosingAny(races) => {
+        PreyState::ChoosingAny { bonus: kept, races } => {
+            writer.u8(if kept.is_some() { 6 } else { 5 });
+            if let Some(kept) = kept {
+                bonus(writer, *kept);
+            }
             let count = u16::try_from(races.len()).unwrap_or(u16::MAX);
-            writer.u8(5).u16(count);
+            writer.u16(count);
             for &race in races.iter().take(count.into()) {
                 writer.u16(race);
             }
@@ -192,8 +200,15 @@ mod tests {
             2,
         ];
         assert_eq!(bytes(&choosing), expected);
-        let any = bytes(&PreyState::ChoosingAny(vec![300]));
-        assert_eq!(any, [0xE8, 1, 5, 1, 0, 44, 1, 9, 0, 0, 0, 2]);
+        let any = |bonus| {
+            bytes(&PreyState::ChoosingAny {
+                bonus,
+                races: vec![300],
+            })
+        };
+        assert_eq!(any(None), [0xE8, 1, 5, 1, 0, 44, 1, 9, 0, 0, 0, 2]);
+        let kept = [0xE8, 1, 6, 2, 40, 0, 10, 1, 0, 44, 1, 9, 0, 0, 0, 2];
+        assert_eq!(any(Some(gives)), kept);
     }
 
     #[test]

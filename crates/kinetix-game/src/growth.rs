@@ -840,6 +840,8 @@ impl World {
         self.refresh_speed(id);
         self.emit(GameEvent::HealthChanged { id });
         self.emit(GameEvent::SkillsChanged { id });
+        // A list of preys costs more the higher the level.
+        self.tell_once(GameEvent::PreysChanged { id });
         let verb = if level > before {
             "advanced"
         } else {

@@ -2275,6 +2275,11 @@ fn a_prey_is_chosen_paid_for_and_ends() {
     world.add_prey_cards(hero, 5);
     assert_eq!(cards(&world), 52, "no more than that");
     assert_eq!(world.prey_list_price(hero), 150 * 150);
+    world.take_events();
+    world.raise_level(hero, 1);
+    assert_eq!(world.prey_list_price(hero), 151 * 150);
+    let told = GameEvent::PreysChanged { id: hero };
+    assert!(world.take_events().contains(&told));
 }
 
 #[test]
