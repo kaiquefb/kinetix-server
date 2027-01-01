@@ -24,6 +24,7 @@ local function arrive(player)
 	parts.records.arrive(player)
 	parts.hazard.arrive(player)
 	parts.soulpit.arrive(player)
+	player:sendBosstiaryCooldownTimer()
 end
 
 function parts.follow_arrivals()

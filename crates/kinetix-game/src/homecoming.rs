@@ -57,6 +57,8 @@ impl World {
         for (blessing, amount) in (1..).zip(blessings).skip(1) {
             if amount < MOST_OF_EACH {
                 self.set_blessing(id, blessing, amount + 1);
+                let change = crate::BlessingChange::Compensation;
+                self.note_blessing(id, change, blessing, 1, None);
             }
         }
         // ASSUMED(15.40): the words after the login are not known.

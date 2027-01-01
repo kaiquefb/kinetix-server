@@ -40,6 +40,9 @@ rsa_key = "key.pem"
 max_connections = 2000
 # Of the same address, so that a single one cannot take every place.
 max_per_address = 20
+# The folder of the website with the pictures of the store, which clients
+# download. Without it, an offer that only has a picture shows a "?".
+# store_images = "https://www.example.com/images/store/"
 
 [database]
 host = "127.0.0.1"

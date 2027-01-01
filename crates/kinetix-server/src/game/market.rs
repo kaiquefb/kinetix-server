@@ -16,6 +16,11 @@ use super::{Game, session::Session};
 impl Game {
     pub fn act_on_market(&mut self, id: CreatureId, action: MarketAction) {
         let mut world = self.world.borrow_mut();
+        // The menu of an item asks for its offers with the market closed.
+        let opens = matches!(action, MarketAction::Browse(_)) && !world.is_in_market(id);
+        if opens && let Err(reason) = world.step_into_market(id) {
+            return world.refuse(id, reason);
+        }
         let page = match action {
             MarketAction::Leave => return world.leave_market(id),
             MarketAction::ShowHistory => Ok(MarketPage::History),
@@ -56,10 +61,11 @@ impl Game {
                 }
             }
         };
-        let changed = !matches!(
-            action,
-            MarketAction::ShowHistory | MarketAction::ShowOwnOffers | MarketAction::Browse(_)
-        );
+        let changed = opens
+            || !matches!(
+                action,
+                MarketAction::ShowHistory | MarketAction::ShowOwnOffers | MarketAction::Browse(_)
+            );
         drop(world);
         self.show_market(id, page, changed);
     }

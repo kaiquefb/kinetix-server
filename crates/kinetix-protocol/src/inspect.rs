@@ -103,21 +103,29 @@ pub fn type_names(writer: &mut Writer, names: &[(u16, u8, &str)]) {
     }
 }
 
-/// How the icon of blessings looks: whether what is worn glows, as it does
-/// with the Adventurer's Blessing, and one of none, enough and all.
-pub fn blessings(writer: &mut Writer, common: u8, is_adventurer: bool) {
+/// Which blessings a player has, with a bit for each from the Adventurer's
+/// one, and how their icon looks: one of none, enough and all.
+pub fn blessings(writer: &mut Writer, common: u8, owned: [u8; 8], is_adventurer: bool) {
     let state = match common {
         7.. => 3,
         5.. => 2,
         _ => 1,
     };
-    let glows = common >= 5 || is_adventurer;
-    writer.u8(0x9C).u16(glows.into()).u8(state);
+    let marks = (1_u16..).zip(owned).filter(|&(_, amount)| amount > 0);
+    let marks = marks.fold(u16::from(is_adventurer), |marks, (place, _)| {
+        marks | 1 << place
+    });
+    writer.u8(0x9C).u16(marks).u8(state);
 }
 
 /// What the blessings of a player do when it dies.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct BlessingsView {
+pub struct BlessingsView<'a> {
+    /// What happened to them, the newest first: unix time, why, as the client
+    /// numbers it, and the words.
+    pub history: &'a [(u32, u8, &'a str)],
+    /// How many of each came from the store.
+    pub from_store: [u8; 8],
     /// How many times it has each one, from the twist of fate.
     pub blessings: [u8; 8],
     /// Whether the first of them exists in this world.
@@ -135,19 +143,19 @@ pub struct BlessingsView {
     pub has_amulet: bool,
 }
 
-pub fn blessings_dialog(writer: &mut Writer, view: BlessingsView) {
+pub fn blessings_dialog(writer: &mut Writer, view: BlessingsView<'_>) {
     const EVERYTHING: u8 = 255;
     /// How much less who is promoted loses (manual of the game).
     const PROMOTION: u8 = 30;
     // The first one is the Adventurer's Blessing, which has no icon.
     writer.u8(0x9B).u8(8 + u8::from(view.has_twist)).u16(1);
     writer.u8(view.is_adventurer.into()).u8(0);
-    for (place, amount) in (1_u16..).zip(view.blessings) {
+    let amounts = view.blessings.into_iter().zip(view.from_store);
+    for (place, (amount, from_store)) in (1_u16..).zip(amounts) {
         if place == 1 && !view.has_twist {
             continue;
         }
-        // Those from the store are not told apart.
-        writer.u16(1 << place).u8(amount).u8(0);
+        writer.u16(1 << place).u8(amount).u8(from_store);
     }
     writer.bool(view.is_promoted).u8(PROMOTION);
     let (least, most) = view.spared_from_players;
@@ -155,8 +163,11 @@ pub fn blessings_dialog(writer: &mut Writer, view: BlessingsView) {
     let loss = view.container_loss.unwrap_or(EVERYTHING);
     writer.u8(loss).u8(loss);
     writer.bool(view.has_skull).bool(view.has_amulet);
-    // What happened to them before is not kept.
-    writer.u8(0);
+    let count = u8::try_from(view.history.len()).unwrap_or(u8::MAX);
+    writer.u8(count);
+    for &(at, change, text) in view.history.iter().take(count.into()) {
+        writer.u32(at).u8(change).text(text);
+    }
 }
 
 #[cfg(test)]
@@ -188,5 +199,24 @@ mod tests {
         assert!(writer.as_bytes().starts_with(&[0x9B, 9, 1, 0, 0, 0]));
         // 9 blessings of 4 bytes and 9 values, from the promotion on.
         assert_eq!(writer.as_bytes().len(), 2 + 9 * 4 + 10);
+    }
+
+    #[test]
+    fn blessings_are_told_one_by_one_with_their_history() {
+        let mut writer = Writer::default();
+        blessings(&mut writer, 5, [0, 1, 1, 1, 1, 1, 0, 0], false);
+        // The bit of the Adventurer's Blessing is not lit.
+        assert_eq!(writer.into_bytes(), [0x9C, 0b0111_1100, 0, 2]);
+        let mut writer = Writer::default();
+        let view = BlessingsView {
+            blessings: [0, 3, 0, 0, 0, 0, 0, 0],
+            from_store: [0, 1, 0, 0, 0, 0, 0, 0],
+            history: &[(7, 3, "A")],
+            ..BlessingsView::default()
+        };
+        blessings_dialog(&mut writer, view);
+        let told = writer.into_bytes();
+        assert_eq!(told[..10], [0x9B, 8, 1, 0, 0, 0, 4, 0, 3, 1]);
+        assert!(told.ends_with(&[1, 7, 0, 0, 0, 3, 1, 0, b'A']));
     }
 }

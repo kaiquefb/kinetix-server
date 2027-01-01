@@ -3033,6 +3033,35 @@ async fn hear(game: &mut Game) {
     game.flush();
 }
 
+/// As the menu of an item does.
+#[tokio::test]
+async fn the_offers_of_a_type_open_the_market_by_the_depot() {
+    const MARKET: u8 = 0xF6;
+    let (mut game, mut requests) = game();
+    let mut trader = character(1, 1020);
+    trader.progress.position = Position::new(1019, 1006, 7);
+    let mut inbox = enter((&mut game, &mut requests), 1, trader).await;
+    let (low, high) = (COIN.to_le_bytes()[0], COIN.to_le_bytes()[1]);
+    assert!(drain(&mut inbox).windows(3).any(|it| it == [0x2A, 1, 1]));
+    let ware = Ware {
+        type_id: COIN,
+        tier: None,
+    };
+    let browse = || ClientMessage::Market(MarketAction::Browse(ware));
+    say(&mut game, 1, browse());
+    let told = drain(&mut inbox);
+    let at = |bytes: &[u8]| told.windows(bytes.len()).position(|it| it == bytes);
+    assert!(at(&[MARKET, 0]).unwrap() < at(&[0xF9, 3, low, high]).unwrap());
+    say(&mut game, 1, ClientMessage::Market(MarketAction::Leave));
+
+    let mut far = character(2, 1020);
+    far.progress.position = Position::new(1000, 1000, 7);
+    let mut inbox = enter((&mut game, &mut requests), 2, far).await;
+    drain(&mut inbox);
+    say(&mut game, 2, browse());
+    assert!(!drain(&mut inbox).contains(&MARKET));
+}
+
 #[tokio::test]
 async fn coins_are_only_in_the_market_once_the_account_paid() {
     const OFFERS: u8 = 0xF9;

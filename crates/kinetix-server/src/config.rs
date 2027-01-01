@@ -92,6 +92,9 @@ pub struct Network {
     /// Of the same address.
     #[serde(default = "most_per_address")]
     pub max_per_address: usize,
+    /// Where clients get the pictures of the store.
+    #[serde(default)]
+    pub store_images: String,
 }
 
 /// Enough for a house full of players.

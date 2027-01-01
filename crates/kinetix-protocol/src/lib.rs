@@ -163,10 +163,10 @@ pub use rewards::{
 pub use rsa::{RsaError, RsaKey};
 pub use sales::{SaleRequest, sale_answer};
 pub use server::{
-    Basics, BoostView, Farewell, Skill, Skills, Stats, basic_data, creature_light, creature_moved,
-    creature_turned, enter_world, full_map, map_after_step, ping, ping_back, player_states,
-    session_ended, skills, snap_back, stats, tactics, thing_added, thing_removed, tibia_time,
-    training_choice, world_light,
+    Basics, BoostView, ClientSetup, Farewell, Skill, Skills, Stats, basic_data, creature_light,
+    creature_moved, creature_turned, enter_world, full_map, map_after_step, ping, ping_back,
+    player_states, session_ended, skills, snap_back, stats, tactics, thing_added, thing_removed,
+    tibia_time, training_choice, world_light,
 };
 pub use social::{
     AccountView, FoundAccount, InvitationView, MemberView, SocialProblem, SocialRequest,

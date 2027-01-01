@@ -206,8 +206,12 @@ fn write_inspection(
 pub fn write_blessings(session: &mut Session, world: &World, id: CreatureId) {
     let player = world.creature(id).and_then(Creature::player);
     let common = player.map_or(0, kinetix_game::Player::protections);
+    let mut owned = player.map_or([0; 8], |player| player.blessings);
+    if !world.realm.has_twist() {
+        owned[0] = 0;
+    }
     let is_adventurer = world.has_adventurers_blessing(id);
-    session.write(|writer| protocol::blessings(writer, common, is_adventurer));
+    session.write(|writer| protocol::blessings(writer, common, owned, is_adventurer));
 }
 
 fn write_blessings_dialog(session: &mut Session, world: &World, id: CreatureId) {
@@ -221,8 +225,15 @@ fn write_blessings_dialog(session: &mut Session, world: &World, id: CreatureId) 
     let least = u8::try_from(blessed).unwrap_or(0) + if promoted { 30 } else { 0 };
     // Many attackers leave a fifth of the loss.
     let most = 100 - 100_u8.saturating_sub(least) / 5;
+    let notes = player.blessing_notes();
+    let history: Vec<_> = notes
+        .iter()
+        .map(|note| (note.at, note.change, note.text.as_str()))
+        .collect();
     let view = BlessingsView {
         blessings: player.blessings,
+        from_store: player.blessings_from_store(),
+        history: &history,
         has_twist: world.realm.has_twist(),
         is_adventurer: world.has_adventurers_blessing(id),
         is_promoted: promoted,

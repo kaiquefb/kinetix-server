@@ -274,13 +274,23 @@ impl World {
     /// # Errors
     /// Fails away from it.
     pub fn enter_market(&mut self, id: CreatureId) -> Result<(), Refusal> {
+        self.step_into_market(id)?;
+        self.emit(GameEvent::MarketShown { id });
+        Ok(())
+    }
+
+    /// The same for who asks for a type without opening the market first, as
+    /// the menu of an item does. Whoever calls shows it.
+    ///
+    /// # Errors
+    /// Fails away from the depot.
+    pub fn step_into_market(&mut self, id: CreatureId) -> Result<(), Refusal> {
         let player = self.creature_mut(id).and_then(Creature::player_mut);
         let player = player.ok_or(Refusal::NotPossible)?;
         if !player.near_depot {
             return Err(Refusal::NotPossible);
         }
         player.in_market = true;
-        self.emit(GameEvent::MarketShown { id });
         // It is shown again if the account has other coins than thought.
         self.order(id, crate::Order::Look);
         Ok(())

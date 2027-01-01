@@ -63,6 +63,7 @@ fn stats_of(world: &World, id: CreatureId) -> Option<Stats> {
         offline_training_minutes: player.offline_training_minutes,
         experience_rate,
         stamina_rate,
+        sells_boost: world.sells_boost(id),
         boosts: boosts_of(player, world.level_rate(id), world.head_start(id)),
         food_seconds: u16::try_from(food).unwrap_or(u16::MAX),
         shield: world.magic_shield(id).unwrap_or_default(),

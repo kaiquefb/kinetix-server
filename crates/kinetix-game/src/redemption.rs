@@ -124,6 +124,7 @@ impl World {
         }
         self.set_experience(id, |before| before.saturating_add(experience));
         self.tell_once(GameEvent::SkillsChanged { id });
+        self.note_blessing(id, crate::BlessingChange::Redemption, 0, 0, None);
         true
     }
 }

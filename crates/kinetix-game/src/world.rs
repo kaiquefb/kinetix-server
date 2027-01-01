@@ -69,6 +69,8 @@ pub struct World {
     pub(crate) drawable: Option<crate::draws::Drawable>,
     /// How players know it.
     pub name: Box<str>,
+    /// Where clients get the pictures of the store. Nowhere if empty.
+    pub store_images: Box<str>,
     /// Whether players may only fight each other in a war of guilds.
     pub realm: crate::Realm,
     pub(crate) map: BaseMap,

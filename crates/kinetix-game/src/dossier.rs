@@ -21,7 +21,7 @@ use crate::{
     tasks::{TaskBoard, talisman_power, twice_chance},
 };
 
-const BLESSINGS: [&str; 8] = [
+pub(crate) const BLESSINGS: [&str; 8] = [
     "Twist of Fate",
     "The Wisdom of Solitude",
     "The Spark of the Phoenix",

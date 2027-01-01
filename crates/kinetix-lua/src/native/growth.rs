@@ -209,6 +209,14 @@ fn add_players(natives: &Natives<'_>) -> mlua::Result<()> {
         "set_blessing",
         |world, (who, blessing, amount): (Who, u8, u8)| world.set_blessing(who.0, blessing, amount),
     )?;
+    natives.change(
+        "note_blessing",
+        |world, (who, way, blessing, amount): (Who, u8, u8, u8)| {
+            if let Some(change) = kinetix_game::BlessingChange::given(way) {
+                world.note_blessing(who.0, change, blessing, amount, None);
+            }
+        },
+    )?;
     natives.change("set_town", |world, (who, town): (Who, u32)| {
         world.set_town(who.0, town)
     })?;

@@ -133,9 +133,15 @@ function Player:hasBlessing(blessing)
 	return self:getBlessingCount(blessing) > 0
 end
 
-function Player:addBlessing(blessing, count)
-	local many = math.min(255, self:getBlessingCount(blessing) + (count or 1))
-	return native.set_blessing(self, blessing, many)
+-- `way` is how it came, as the history of the blessings tells it.
+function Player:addBlessing(blessing, count, way)
+	local own = self:getBlessingCount(blessing)
+	local many = math.min(255, own + (count or 1))
+	local done = native.set_blessing(self, blessing, many)
+	if done and way and many > own then
+		native.note_blessing(self, way, blessing, many - own)
+	end
+	return done
 end
 
 function Player:removeBlessing(blessing, count)

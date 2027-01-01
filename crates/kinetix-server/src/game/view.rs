@@ -107,7 +107,12 @@ pub fn write_scene(session: &mut Session, world: &World, id: CreatureId, enterin
     let number = creature.number();
     session.show(|writer| {
         let stances = world.realm.has_stances();
-        protocol::enter_world(writer, number, stances, world.realm.is_peaceful());
+        let setup = protocol::ClientSetup {
+            stances,
+            exiva_options: world.realm.is_peaceful(),
+            store_images: &world.store_images,
+        };
+        protocol::enter_world(writer, number, &setup);
     });
     write_whole_map(session, world, id, creature.position(), entering);
     for slot in 1..=slot::STORE_INBOX {
@@ -204,11 +209,10 @@ pub fn write_load(session: &mut Session, world: &World, id: CreatureId) {
     trade::write_sellable(session, world, id);
 }
 
-/// Whether the depot is at hand.
+/// Whether the depot is at hand, and with it the market.
 pub fn write_places(session: &mut Session, world: &World, id: CreatureId) {
     let near = world.is_near_depot(id);
-    // The market is still to come.
-    session.show(|writer| protocol::places_at_hand(writer, near, false));
+    session.show(|writer| protocol::places_at_hand(writer, near, near));
 }
 
 pub fn write_stash(session: &mut Session, world: &World, id: CreatureId) {

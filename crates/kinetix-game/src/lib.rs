@@ -12,6 +12,7 @@ mod barter;
 mod bazaar;
 mod bestiary;
 mod blame;
+mod blessings;
 mod bonus;
 mod boost;
 mod bosstiary;
@@ -135,6 +136,7 @@ pub use awaited::Awaited;
 pub use bazaar::{Announcement, Argument, Arguments, Proposal, SaleTimes, SellerFacts};
 pub use bestiary::{Beast, CharmOrder, Funds, Hunts, OwnCharm, Tally};
 pub use blame::Murder;
+pub use blessings::{BlessingChange, BlessingNote};
 pub use bonus::{Bonus, BonusKind, WaitKind};
 pub use boost::{Boosts, Favor};
 pub use bosstiary::{

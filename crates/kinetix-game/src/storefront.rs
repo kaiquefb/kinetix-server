@@ -278,6 +278,15 @@ impl World {
         usize::try_from(bought).unwrap_or(usize::MAX)
     }
 
+    /// Whether a player can buy the experience boost now.
+    #[must_use]
+    pub fn sells_boost(&self, id: CreatureId) -> bool {
+        self.buyer(id).is_some_and(|player| {
+            self.service_refusal(id, player, Service::XpBoost, 1)
+                .is_none()
+        })
+    }
+
     /// What an offer costs a player now.
     #[must_use]
     pub fn store_price(&self, id: CreatureId, offer: &Offer, now: Moment) -> u32 {
@@ -887,6 +896,8 @@ impl World {
         if let Some(own) = own {
             let more = own.saturating_add(count).min(MOST_BLESSINGS.max(own));
             self.set_blessing(id, number, more);
+            let change = crate::BlessingChange::Store;
+            self.note_blessing(id, change, number, more - own, None);
         }
     }
 

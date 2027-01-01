@@ -696,7 +696,7 @@ impl World {
                 && (blessings > 0 || self.wears_amulet_of_loss(id));
             self.drop_belongings(id, corpse, part, twists);
             self.lose_knowledge(id, killer, part);
-            self.spend_blessings(id, twists);
+            self.spend_blessings(id, twists, killer.or(worst));
         }
         let after = self.creature(id)?.player()?.experience;
         if after < before {
@@ -738,16 +738,26 @@ impl World {
 
     /// Uses up what protected a dead player. The twist of fate spares the
     /// others.
-    fn spend_blessings(&mut self, id: CreatureId, twists: bool) {
+    fn spend_blessings(&mut self, id: CreatureId, twists: bool, killer: Option<CreatureId>) {
         let Some(player) = self.creature_mut(id).and_then(Creature::player_mut) else {
             return;
         };
+        let before = player.blessings;
         let [twist, common @ ..] = &mut player.blessings;
         if twists {
             *twist = twist.saturating_sub(1);
         } else {
             for amount in common {
                 *amount = amount.saturating_sub(1);
+            }
+        }
+        let after = player.blessings;
+        let killer = killer.and_then(|who| self.named(who));
+        let killer = killer.map(|who| who.described.to_string());
+        for (blessing, (before, after)) in (1..).zip(before.into_iter().zip(after)) {
+            if after < before {
+                let change = crate::BlessingChange::Death;
+                self.note_blessing(id, change, blessing, 1, killer.as_deref());
             }
         }
         self.emit(GameEvent::BlessingsChanged { id });

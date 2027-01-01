@@ -164,6 +164,7 @@ async fn run(config: Config) -> Result<()> {
     world.rates = config.rates.check()?;
     world.name = name;
     world.realm = config.world.pvp.into();
+    world.store_images = config.network.store_images.into();
     let monsters = read_spawns(config.data.along("monster"))?;
     let npcs = read_spawns(config.data.along("npc"))?;
     let listener = TcpListener::bind(config.network.listen)
