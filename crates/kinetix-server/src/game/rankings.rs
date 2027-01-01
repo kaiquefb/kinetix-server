@@ -205,7 +205,7 @@ impl Game {
             world: name,
             vocations: &vocations,
             categories: &categories,
-            pages: u16::try_from(list.len().div_ceil(entries)).unwrap_or(u16::MAX),
+            pages: u16::try_from(list.len().div_ceil(entries).max(1)).unwrap_or(u16::MAX),
             list: shown.collect(),
             own_row,
             points_kind,
