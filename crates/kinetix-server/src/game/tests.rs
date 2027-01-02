@@ -2491,7 +2491,7 @@ async fn teams_and_hunts_reach_the_clients() {
     let shown = drain(&mut ana);
     let has = |shown: &[u8], part: &[u8]| shown.windows(part.len()).any(|it| it == part);
     let start = [
-        TEAM, 0, 1, 0, 0, 0, 0, 4, 0, 3, 0, 0, 0, 0, 0, 3, 9, 0, 1, 0,
+        TEAM, 0, 1, 0, 0, 0, 0, 4, 0, 3, 0, 1, 0, 0, 0, 3, 9, 0, 1, 0,
     ];
     assert!(has(&shown, &start));
     assert!(tells(&shown, "'s Team"));
@@ -2500,7 +2500,7 @@ async fn teams_and_hunts_reach_the_clients() {
     let shown = drain(&mut bia);
     assert_eq!(shown[..8], [TEAMS, 0, 1, 0, 1, 0, 0, 0]);
     // One place is taken, and this player is not in it.
-    assert!(shown.ends_with(&[1, 0, 0, 0, 0, 0, 3, 9, 0, 0]));
+    assert!(shown.ends_with(&[1, 0, 1, 0, 0, 0, 3, 9, 0, 0]));
     say(&mut game, 2, ClientMessage::Teams(MemberRequest::Join(1)));
     assert!(drain(&mut bia).ends_with(&[3, 9, 0, 1]));
     assert!(tells(&drain(&mut ana), "There is a new request"));

@@ -5,6 +5,11 @@
 
 use crate::wire::{Reader, WireError, Writer};
 
+/// What the client writes for a size or a number of places that was left empty.
+const UNSET: u16 = u16::MAX;
+/// What the client writes, and shows, as a team that starts at once.
+const AT_ONCE: u32 = 1;
+
 /// What a team is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Goal {
@@ -20,6 +25,7 @@ pub enum Goal {
 pub struct TeamTerms {
     pub levels: (u16, u16),
     pub vocations: u8,
+    /// Zero if it does not matter.
     pub size: u16,
     pub places: u16,
     /// Unix time; zero for at once.
@@ -54,9 +60,13 @@ impl LeaderRequest {
             3 => {
                 let levels = (reader.u16()?, reader.u16()?);
                 let vocations = reader.u8()?;
-                let (size, places) = (reader.u16()?, reader.u16()?);
+                let size = Some(reader.u16()?).filter(|it| *it != UNSET);
+                let size = size.unwrap_or_default();
+                let places = Some(reader.u16()?).filter(|it| *it != UNSET);
+                let places = places.unwrap_or_else(|| size.saturating_sub(1));
                 let with_party = reader.u8()? != 0;
-                let starts = reader.u32()?;
+                let starts = Some(reader.u32()?).filter(|it| *it != AT_ONCE);
+                let starts = starts.unwrap_or_default();
                 let goal = match reader.u8()? {
                     1 => Goal::Boss(reader.u16()?),
                     2 => Goal::Hunt(reader.u16()?, reader.u16()?),
@@ -113,7 +123,8 @@ pub struct TeamView<'a> {
 fn write_terms(writer: &mut Writer, terms: &TeamTerms) {
     writer.u16(terms.levels.0).u16(terms.levels.1);
     writer.u8(terms.vocations);
-    writer.u16(terms.size).u16(terms.places).u32(terms.starts);
+    writer.u16(terms.size).u16(terms.places);
+    writer.u32(terms.starts.max(AT_ONCE));
     match terms.goal {
         Goal::Boss(boss) => writer.u8(1).u16(boss),
         Goal::Hunt(kind, place) => writer.u8(2).u16(kind).u16(place),
@@ -185,6 +196,17 @@ mod tests {
         let list = [3, 8, 0, 2, 1, 6, 5, 0, 3, 0, 1, 9, 0, 0, 0, 2, 1, 0, 2, 0];
         assert_eq!(leader(&list), Ok(LeaderRequest::List(TERMS, true)));
         assert!(leader(&list[..19]).is_err() && leader(&[4]).is_err());
+        // Neither the size nor the places were written, and it starts at once.
+        let open = [3, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 1, 0, 0, 0, 4];
+        let Ok(LeaderRequest::List(terms, false)) = leader(&open) else {
+            panic!("it is a listing");
+        };
+        assert_eq!((terms.size, terms.places, terms.starts), (0, 0, 0));
+        let sized = [3, 0, 0, 0, 0, 0, 5, 0, 255, 255, 0, 1, 0, 0, 0, 4];
+        let Ok(LeaderRequest::List(terms, false)) = leader(&sized) else {
+            panic!("it is a listing");
+        };
+        assert_eq!((terms.size, terms.places), (5, 4));
         let member = |bytes: &[u8]| MemberRequest::read(&mut Reader::new(bytes));
         assert_eq!(member(&[0]), Ok(MemberRequest::Show));
         assert_eq!(member(&[1, 7, 0, 0, 0]), Ok(MemberRequest::Join(7)));
