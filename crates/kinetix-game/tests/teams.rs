@@ -74,6 +74,8 @@ fn who_asks_is_accepted_or_rejected() {
         TeamStatus::None,
         "neither level nor vocation"
     );
+    let shown = |event: &GameEvent| matches!(event, GameEvent::TeamsShown { .. });
+    assert!(world.take_events().iter().any(shown));
     world.ask_to_join_team(ana, 1);
     world.ask_to_join_team(bia, 1);
     assert_eq!(status(&world, 2), TeamStatus::Pending);

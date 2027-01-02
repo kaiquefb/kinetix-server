@@ -357,7 +357,9 @@ impl World {
         match team.status_of(candidate.character) {
             TeamStatus::None if !team.suits(&candidate) => {
                 let text = "You do not meet the requirements of this team.";
-                return self.tell(id, MessageKind::Failure, text);
+                self.tell(id, MessageKind::Failure, text);
+                // The client has already shown the request.
+                return self.show_teams(id);
             }
             TeamStatus::None if team.members.len() >= MOST_MEMBERS => {
                 return self.refuse(id, crate::Refusal::NotPossible);
